@@ -30,7 +30,7 @@ func TestRuntimeLoRAValidation(t *testing.T) {
 	valid := &LoRASpec{
 		Runtime: &RuntimeLoRASpec{Image: "test/plugin:1", Storage: "adapters"},
 		MaxRank: ptr.To(int32(16)), MaxAdapters: ptr.To(int32(4)), MaxCpuAdapters: ptr.To(int32(8)),
-		Adapters: []LLMModelSpec{{Name: ptr.To("adapter"), URI: apis.URL{Scheme: "s3", Host: "bucket", Path: "/adapter"}, ArtifactDigest: "sha256:" + strings.Repeat("a", 64)}},
+		Adapters: []LoRAAdapterSpec{{Name: ptr.To("adapter"), URI: apis.URL{Scheme: "s3", Host: "bucket", Path: "/adapter"}, ArtifactDigest: "sha256:" + strings.Repeat("a", 64)}},
 	}
 
 	for _, test := range []struct {

@@ -74,6 +74,7 @@ class Lifecycle:
     def snapshot(self):
         """Return observable protocol state without credentials or filesystem paths."""
         return {
+            "modelIDs": sorted(self.models.lora_requests),
             "owner": self.owner,
             "podUID": self.pod_uid,
             "epoch": self.epoch,
@@ -233,7 +234,9 @@ class Lifecycle:
                         aliases[name] = public
 
                         qualified = copy.copy(lora)
-                        qualified.lora_name = request["namespace"] + "/" + name
+                        qualified.lora_name = (
+                            "publishers/" + request["namespace"] + "/models/" + name
+                        )
                         aliases[qualified.lora_name] = qualified
 
                     self.models.lora_requests = aliases

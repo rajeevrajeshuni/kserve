@@ -43,7 +43,7 @@ var _ = Describe("Runtime LoRA native integration", func() {
 		service.Spec.Model.LoRA = &v1alpha2.LoRASpec{
 			Runtime: &v1alpha2.RuntimeLoRASpec{Image: "test/runtime-lora:1", Storage: "adapters"},
 			MaxRank: ptr.To(int32(16)), MaxAdapters: ptr.To(int32(4)), MaxCpuAdapters: ptr.To(int32(8)),
-			Adapters: []v1alpha2.LLMModelSpec{{Name: ptr.To("adapter"), URI: apis.URL{Scheme: "s3", Host: "bucket", Path: "/adapter"}, ArtifactDigest: "sha256:" + strings.Repeat("a", 64)}},
+			Adapters: []v1alpha2.LoRAAdapterSpec{{Name: ptr.To("adapter"), URI: apis.URL{Scheme: "s3", Host: "bucket", Path: "/adapter"}, ArtifactDigest: "sha256:" + strings.Repeat("a", 64)}},
 		}
 		Expect(envTest.Create(ctx, service)).To(Succeed())
 

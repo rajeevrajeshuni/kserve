@@ -38,6 +38,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -203,6 +204,9 @@ func (r *LLMISVCReconciler) reconcileRuntimeLoRA(ctx context.Context, service *v
 		observations = append(observations, runtimeLoRAObservation{pod: pod, state: state, runtime: runtime})
 	}
 
+	ready, registrationErr := updateRuntimeLoRARegistrations(service, pods, observations)
+	observationErr = errors.Join(observationErr, registrationErr)
+
 	restoring, err := r.restoreRuntimeLoRAActive(ctx, service, observations)
 	if err != nil || restoring {
 		service.MarkRuntimeLoRANotReady("Recovering", "Restoring the last completed adapter revision")
@@ -215,12 +219,8 @@ func (r *LLMISVCReconciler) reconcileRuntimeLoRA(ctx context.Context, service *v
 	}
 
 	allPrepared := len(pods) > 0 && len(observations) == len(pods)
-	ready := int32(0)
 	for _, observation := range observations {
 		state := observation.state
-		if state.ActiveHash == hash && state.Accepting {
-			ready++
-		}
 
 		if state.Busy || state.PreparedHash != hash || state.Sequence != service.Status.LoRA.Sequence {
 			allPrepared = false
@@ -418,4 +418,62 @@ func (r *LLMISVCReconciler) runtimeLoRAClient(ctx context.Context, service *v1al
 	}
 
 	return newRuntimeLoRAHTTPClient(scheme+"://"+net.JoinHostPort(pod.Status.PodIP, "8000"), token, managementTransport)
+}
+
+// updateRuntimeLoRARegistrations rebuilds shared registration evidence and counts replicas serving the complete desired revision.
+func updateRuntimeLoRARegistrations(service *v1alpha2.LLMInferenceService, pods []corev1.Pod, observations []runtimeLoRAObservation) (int32, error) {
+	tracker := adapterLifecycleTrackerFor(service)
+	targets := adapterRegistrationTargets(service)
+	known := make([]string, 0, len(targets)+len(service.Status.LoRA.Active))
+	for _, target := range targets {
+		known = append(known, target.name)
+	}
+
+	for _, adapter := range service.Status.LoRA.Active {
+		if !slices.Contains(known, adapter.Name) {
+			targets = append(targets, adapterRegistrationTarget{
+				name:    adapter.Name,
+				aliases: []string{adapter.Name, fullyQualifiedModelName(service.Namespace, adapter.Name)},
+			})
+			known = append(known, adapter.Name)
+		}
+	}
+
+	tracker.PruneAdapters(known)
+	activePods := make(map[types.UID]struct{}, len(pods))
+	for _, pod := range pods {
+		activePods[pod.UID] = struct{}{}
+		tracker.MarkPodUnknown(pod.UID, known...)
+	}
+	tracker.RemovePodsNotIn(activePods)
+
+	ready := int32(0)
+	var observationErr error
+	for _, observation := range observations {
+		state := observation.state
+		if state.Busy || !state.Accepting {
+			continue
+		}
+
+		registered := registeredAdapterNames(targets, state.ModelIDs)
+		tracker.UpdatePodSnapshot(observation.pod.UID, known, registered)
+		if state.ActiveHash != service.Status.LoRA.DesiredHash {
+			continue
+		}
+
+		complete := true
+		for _, adapter := range service.Status.LoRA.Pending {
+			registration, _ := tracker.Registration(adapter.Name, observation.pod.UID)
+			if registration != adapterRegistrationPresent {
+				complete = false
+				observationErr = errors.Join(observationErr, fmt.Errorf("runtime pod %s is missing adapter registrations", observation.pod.Name))
+				break
+			}
+		}
+		if complete {
+			ready++
+		}
+	}
+
+	return ready, observationErr
 }

@@ -85,6 +85,10 @@ func (transport *runtimeLoRATestTransport) RoundTrip(request *http.Request) (*ht
 			require.Equal(transport.t, state.PreparedHash, intent.DesiredHash)
 			state.ActiveHash = intent.DesiredHash
 			state.Accepting = true
+			state.ModelIDs = nil
+			for _, adapter := range intent.Adapters {
+				state.ModelIDs = append(state.ModelIDs, adapter.Name, fullyQualifiedModelName(intent.Namespace, adapter.Name))
+			}
 			transport.mutations++
 			transport.states[request.URL.Hostname()] = state
 
@@ -113,7 +117,7 @@ func runtimeLoRATestService() *v1alpha2.LLMInferenceService {
 				LoRA: &v1alpha2.LoRASpec{
 					Runtime: &v1alpha2.RuntimeLoRASpec{Image: "runtime:1", Storage: "adapters"},
 					MaxRank: ptr.To(int32(16)), MaxAdapters: ptr.To(int32(4)), MaxCpuAdapters: ptr.To(int32(8)),
-					Adapters: []v1alpha2.LLMModelSpec{{Name: ptr.To("adapter"), URI: apis.URL{Scheme: "s3", Host: "bucket", Path: "/one"}, ArtifactDigest: "sha256:" + strings.Repeat("a", 64)}},
+					Adapters: []v1alpha2.LoRAAdapterSpec{{Name: ptr.To("adapter"), URI: apis.URL{Scheme: "s3", Host: "bucket", Path: "/one"}, ArtifactDigest: "sha256:" + strings.Repeat("a", 64)}},
 				},
 			},
 		},
@@ -145,6 +149,8 @@ func runtimeLoRATestSetup(t *testing.T) (client.Client, *runtimeLoRATestTranspor
 	require.NoError(t, batchv1.AddToScheme(scheme))
 	require.NoError(t, v1alpha2.AddToScheme(scheme))
 	service := runtimeLoRATestService()
+	forgetAdapterLifecycleState(service)
+	t.Cleanup(func() { forgetAdapterLifecycleState(service) })
 	first := runtimeLoRATestPod(service, "first", "10.0.0.1")
 	second := runtimeLoRATestPod(service, "second", "10.0.0.2")
 	secret := &corev1.Secret{
@@ -318,4 +324,58 @@ func TestRuntimeLoRARestartWithPendingUpdate(t *testing.T) {
 		service, _ = reconcileRuntimeLoRATest(t, cl, transport)
 	}
 	require.Equal(t, service.Status.LoRA.DesiredHash, service.Status.LoRA.ActiveHash)
+}
+
+// TestRuntimeLoRAUsesUpstreamRegistrationTracker preserves registration evidence across dynamic changes and cache recovery.
+func TestRuntimeLoRAUsesUpstreamRegistrationTracker(t *testing.T) {
+	cl, transport := runtimeLoRATestSetup(t)
+	var service *v1alpha2.LLMInferenceService
+
+	for range 8 {
+		var err error
+		service, err = reconcileRuntimeLoRATest(t, cl, transport)
+		require.NoError(t, err)
+	}
+
+	tracker := adapterLifecycleTrackerFor(service)
+	require.Equal(t, 2, tracker.WarmCopyCount("adapter"), "two aliases must count as one registration per pod")
+
+	state := transport.states["10.0.0.2"]
+	state.ModelIDs = nil
+	transport.states["10.0.0.2"] = state
+
+	service, err := reconcileRuntimeLoRATest(t, cl, transport)
+	require.ErrorContains(t, err, "missing adapter registrations")
+	require.EqualValues(t, 1, service.Status.LoRA.ReadyReplicas)
+	require.Equal(t, 1, tracker.WarmCopyCount("adapter"))
+
+	state.ModelIDs = []string{fullyQualifiedModelName(service.Namespace, "adapter")}
+	transport.states["10.0.0.2"] = state
+	forgetAdapterLifecycleState(service)
+	require.Zero(t, adapterLifecycleTrackerFor(service).WarmCopyCount("adapter"))
+
+	service, err = reconcileRuntimeLoRATest(t, cl, transport)
+	require.NoError(t, err)
+	require.Equal(t, 2, adapterLifecycleTrackerFor(service).WarmCopyCount("adapter"))
+
+	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "first", Namespace: service.Namespace}}
+	require.NoError(t, cl.Delete(t.Context(), pod))
+	service, err = reconcileRuntimeLoRATest(t, cl, transport)
+	require.NoError(t, err)
+	require.Equal(t, 1, adapterLifecycleTrackerFor(service).WarmCopyCount("adapter"))
+
+	require.NoError(t, cl.Get(t.Context(), transport.service, service))
+	service.Spec.Model.LoRA.Adapters = nil
+	service.Generation++
+	require.NoError(t, cl.Update(t.Context(), service))
+
+	for range 6 {
+		service, err = reconcileRuntimeLoRATest(t, cl, transport)
+		require.NoError(t, err)
+	}
+
+	require.Zero(t, adapterLifecycleTrackerFor(service).WarmCopyCount("adapter"))
+	controller := &LLMISVCReconciler{Client: cl, APIReader: cl, RuntimeLoRATransport: transport}
+	result := controller.reconcileAdapterLifecycle(t.Context(), service)
+	require.Positive(t, result.RequeueAfter, "empty runtime services must still discover new replicas")
 }

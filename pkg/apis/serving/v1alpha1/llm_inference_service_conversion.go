@@ -335,9 +335,8 @@ func convertDirectKEDAScalingSpecFromV1Alpha2(src *v1alpha2.DirectKEDAScalingSpe
 
 func convertModelSpecToV1Alpha2(src *LLMModelSpec) v1alpha2.LLMModelSpec {
 	dst := v1alpha2.LLMModelSpec{
-		ArtifactDigest: src.ArtifactDigest,
-		URI:            src.URI,
-		Name:           src.Name,
+		URI:  src.URI,
+		Name: src.Name,
 		// Note: Criticality is preserved via annotations in ConvertTo/ConvertFrom
 	}
 
@@ -357,9 +356,8 @@ func convertModelSpecToV1Alpha2(src *LLMModelSpec) v1alpha2.LLMModelSpec {
 
 func convertModelSpecFromV1Alpha2(src *v1alpha2.LLMModelSpec) LLMModelSpec {
 	dst := LLMModelSpec{
-		ArtifactDigest: src.ArtifactDigest,
-		URI:            src.URI,
-		Name:           src.Name,
+		URI:  src.URI,
+		Name: src.Name,
 		// Note: Criticality is restored from annotations in ConvertTo/ConvertFrom
 	}
 
@@ -377,6 +375,46 @@ func convertModelSpecFromV1Alpha2(src *v1alpha2.LLMModelSpec) LLMModelSpec {
 	return dst
 }
 
+// convertLoRAAdapterSpecToV1Alpha2 preserves adapter identity and runtime integrity metadata in the hub version.
+func convertLoRAAdapterSpecToV1Alpha2(src *LoRAAdapterSpec) v1alpha2.LoRAAdapterSpec {
+	dst := v1alpha2.LoRAAdapterSpec{
+		ArtifactDigest: src.ArtifactDigest,
+		URI:            src.URI,
+		Name:           src.Name,
+		// Note: Criticality is preserved via annotations in ConvertTo/ConvertFrom.
+	}
+	if src.LoRA != nil {
+		dst.LoRA = convertLoRASpecToV1Alpha2(src.LoRA)
+	}
+	if src.Confidential != nil {
+		dst.Confidential = &v1alpha2.ConfidentialSpec{
+			Enabled:    src.Confidential.Enabled,
+			ResourceId: src.Confidential.ResourceId,
+		}
+	}
+	return dst
+}
+
+// convertLoRAAdapterSpecFromV1Alpha2 preserves adapter identity and runtime integrity metadata in the legacy version.
+func convertLoRAAdapterSpecFromV1Alpha2(src *v1alpha2.LoRAAdapterSpec) LoRAAdapterSpec {
+	dst := LoRAAdapterSpec{
+		ArtifactDigest: src.ArtifactDigest,
+		URI:            src.URI,
+		Name:           src.Name,
+		// Note: Criticality is restored from annotations in ConvertTo/ConvertFrom.
+	}
+	if src.LoRA != nil {
+		dst.LoRA = convertLoRASpecFromV1Alpha2(src.LoRA)
+	}
+	if src.Confidential != nil {
+		dst.Confidential = &ConfidentialSpec{
+			Enabled:    src.Confidential.Enabled,
+			ResourceId: src.Confidential.ResourceId,
+		}
+	}
+	return dst
+}
+
 func convertLoRASpecToV1Alpha2(src *LoRASpec) *v1alpha2.LoRASpec {
 	if src == nil {
 		return nil
@@ -388,8 +426,8 @@ func convertLoRASpecToV1Alpha2(src *LoRASpec) *v1alpha2.LoRASpec {
 		MaxAdapters:    src.MaxAdapters,
 		MaxCpuAdapters: src.MaxCpuAdapters,
 	}
-	for _, adapter := range src.Adapters {
-		dst.Adapters = append(dst.Adapters, convertModelSpecToV1Alpha2(&adapter))
+	for i := range src.Adapters {
+		dst.Adapters = append(dst.Adapters, convertLoRAAdapterSpecToV1Alpha2(&src.Adapters[i]))
 	}
 
 	return dst
@@ -406,8 +444,8 @@ func convertLoRASpecFromV1Alpha2(src *v1alpha2.LoRASpec) *LoRASpec {
 		MaxAdapters:    src.MaxAdapters,
 		MaxCpuAdapters: src.MaxCpuAdapters,
 	}
-	for _, adapter := range src.Adapters {
-		dst.Adapters = append(dst.Adapters, convertModelSpecFromV1Alpha2(&adapter))
+	for i := range src.Adapters {
+		dst.Adapters = append(dst.Adapters, convertLoRAAdapterSpecFromV1Alpha2(&src.Adapters[i]))
 	}
 
 	return dst

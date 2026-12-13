@@ -6,6 +6,7 @@
   `vllm/vllm-openai-cpu:v0.34.0` image.
 - Real vLLM CPU acceptance: empty initial revision, add, replacement, rollback,
   removal, stale sequence rejection, idempotent activation, and base-model inference.
+  Short and publisher-qualified aliases produce identical inference and disappear together.
   Replacement changed generation log probabilities. Rollback reproduced the original
   log probabilities. These are synthetic adapter tests, not a model-quality benchmark.
 - Python unit tests cover artifact corruption, traversal and symlinks, base/rank/size
@@ -14,6 +15,8 @@
 - Focused Go tests with the race detector cover controller reconstruction, two-replica
   convergence, lost activation acknowledgements, failed staging, rollback recovery,
   ownership checks, stale status writes and unchanged pod templates.
+  Integration with #6679 covers alias deduplication, missing registrations, deleted pods,
+  empty adapter sets and reconstruction after the in-memory tracker is lost.
 - Both serving API packages and the complete LLMInferenceService controller package pass.
 - Real Kubernetes API server/etcd integration verifies CRD admission, durable status,
   owned artifact Jobs, unchanged Deployment templates and deletion finalization.

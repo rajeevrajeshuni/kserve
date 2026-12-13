@@ -5,6 +5,35 @@ without changing the workload pod template. It uses the existing controller, sto
 credential helpers, owned Kubernetes Jobs, readiness conditions and router integration.
 The runtime is a vLLM endpoint plugin. It does not introduce an inference proxy.
 
+## Upstream integration
+
+This change builds on [KServe #6679](https://github.com/kserve/kserve/pull/6679)
+at `cd9f532ad31f61f6fd8a8b8bffebc15ea30af7d5`. The fork's
+`review/upstream-6679` branch combines that PR with the fork's existing master.
+The runtime PR is compared against that branch so its diff excludes the prerequisite.
+
+The current #6679 code provides `LoRAAdapterSpec` and per-pod registration tracking.
+Its earlier `minReplicas` and lifecycle-condition proposal was removed in `c4039fea1`.
+Runtime mode adds `artifactDigest` to that adapter type. Authenticated runtime snapshots
+feed the existing registration tracker instead of starting a second registration poller.
+Registration evidence remains transient and is reconstructed after restart. Durable
+intent, version acknowledgements and routing readiness remain in `status.lora`.
+A registration count does not establish GPU cache residency.
+
+The [new maintainer comment on #6686](https://github.com/kserve/kserve/issues/6686#issuecomment-7680074047)
+also identifies two related dependencies:
+
+- [#6391](https://github.com/kserve/kserve/pull/6391) adds HTTPRoute sharding. It remains
+  a separate prerequisite when exact adapter routing exceeds Gateway API route limits.
+  This PR does not include it or increase those limits. Keep deployments within the
+  current limits, or use KServe's existing regex routing only on a gateway that supports it.
+- [vLLM #71297](https://github.com/vllm-project/vllm/issues/71297) requests native adapter
+  aliases and is closed as not planned. The pinned endpoint plugin registers the short
+  name and `publishers/<namespace>/models/<adapter>` against one engine LoRA ID. Both
+  names appear in `/v1/models` and are removed together. This path requires no vLLM core
+  patch and does not add a dependency on a request rewrite component. Rebuild the plugin
+  image when adopting this branch so its authenticated snapshots include registrations.
+
 ## Scope
 
 The plugin targets vLLM 0.34.0 and independent single-node engine replicas. CPU and GPU

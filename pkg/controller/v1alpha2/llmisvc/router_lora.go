@@ -65,7 +65,7 @@ func applyLoRAModelRouting(rules []gwapiv1.HTTPRouteRule, llmSvc *v1alpha2.LLMIn
 		adapters = nil
 		if llmSvc.Status.LoRA != nil {
 			for _, active := range llmSvc.Status.LoRA.Active {
-				adapters = append(adapters, v1alpha2.LLMModelSpec{Name: ptr.To(active.Name)})
+				adapters = append(adapters, v1alpha2.LoRAAdapterSpec{Name: ptr.To(active.Name)})
 			}
 		}
 	}
@@ -155,7 +155,7 @@ func loraRegexHeaderValue(namespace, baseModel string, adapterNames []string) st
 // loraAdapterNames returns the declared adapter served names, unordered.
 // Unnamed and empty-named entries are skipped - an empty alternative would
 // match the empty model identity.
-func loraAdapterNames(adapters []v1alpha2.LLMModelSpec) []string {
+func loraAdapterNames(adapters []v1alpha2.LoRAAdapterSpec) []string {
 	names := make([]string, 0, len(adapters))
 	for _, adapter := range adapters {
 		if adapter.Name == nil || *adapter.Name == "" {

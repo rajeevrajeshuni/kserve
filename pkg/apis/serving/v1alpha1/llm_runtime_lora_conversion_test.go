@@ -33,7 +33,7 @@ func TestRuntimeLoRAConversion(t *testing.T) {
 			URI: apis.URL{Scheme: "hf", Host: "base"},
 			LoRA: &v1alpha2.LoRASpec{
 				Runtime:  &v1alpha2.RuntimeLoRASpec{Image: "runtime:1", Storage: "adapters"},
-				Adapters: []v1alpha2.LLMModelSpec{{Name: ptr.To("adapter"), ArtifactDigest: "sha256:artifact"}},
+				Adapters: []v1alpha2.LoRAAdapterSpec{{Name: ptr.To("adapter"), ArtifactDigest: "sha256:artifact"}},
 			},
 		}},
 		Status: v1alpha2.LLMInferenceServiceStatus{LoRA: &v1alpha2.RuntimeLoRAStatus{

@@ -48,17 +48,18 @@ type runtimeLoRAIntentRequest struct {
 
 // runtimeLoRAState reports effects independently of the connection that requested them.
 type runtimeLoRAState struct {
-	Owner        string `json:"owner"`
-	PodUID       string `json:"podUID"`
-	Epoch        string `json:"epoch"`
-	Sequence     int64  `json:"sequence"`
-	DesiredHash  string `json:"desiredHash"`
-	PreparedHash string `json:"preparedHash"`
-	ActiveHash   string `json:"activeHash"`
-	Healthy      bool   `json:"healthy"`
-	Accepting    bool   `json:"accepting"`
-	Busy         bool   `json:"busy"`
-	Error        string `json:"error"`
+	ModelIDs     []string `json:"modelIDs"`
+	Owner        string   `json:"owner"`
+	PodUID       string   `json:"podUID"`
+	Epoch        string   `json:"epoch"`
+	Sequence     int64    `json:"sequence"`
+	DesiredHash  string   `json:"desiredHash"`
+	PreparedHash string   `json:"preparedHash"`
+	ActiveHash   string   `json:"activeHash"`
+	Healthy      bool     `json:"healthy"`
+	Accepting    bool     `json:"accepting"`
+	Busy         bool     `json:"busy"`
+	Error        string   `json:"error"`
 }
 
 // runtimeLoRAHTTPClient implements the authenticated KServe endpoint-plugin protocol.

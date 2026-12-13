@@ -95,9 +95,39 @@ def test_real_runtime_lifecycle():
 
             if digest is None:
                 assert response.status_code == 404, response.text
+                assert state["modelIDs"] == []
+                response = client.post(
+                    "/v1/completions",
+                    json={
+                        "model": "publishers/demo/models/adapter",
+                        "prompt": "word1",
+                        "max_tokens": 1,
+                    },
+                )
+                assert response.status_code == 404, response.text
             else:
                 response.raise_for_status()
                 outputs.append(response.json()["choices"][0]["logprobs"])
+                qualified = "publishers/demo/models/adapter"
+                assert state["modelIDs"] == ["adapter", qualified]
+                models = client.get("/v1/models").raise_for_status().json()
+                assert {model["id"] for model in models["data"]} == {
+                    "base",
+                    "adapter",
+                    qualified,
+                }
+                response = client.post(
+                    "/v1/completions",
+                    json={
+                        "model": qualified,
+                        "prompt": "word1 word2",
+                        "max_tokens": 8,
+                        "temperature": 0,
+                        "logprobs": 5,
+                    },
+                )
+                response.raise_for_status()
+                assert response.json()["choices"][0]["logprobs"] == outputs[-1]
                 replay = client.post("/kserve/lora/activate", json=operation)
                 assert replay.status_code == 202, replay.text
 

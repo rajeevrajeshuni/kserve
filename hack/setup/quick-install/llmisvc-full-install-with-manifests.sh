@@ -9155,9 +9155,6 @@ spec:
                 type: object
               model:
                 properties:
-                  artifactDigest:
-                    pattern: ^sha256:[a-f0-9]{64}$
-                    type: string
                   confidential:
                     properties:
                       enabled:
@@ -9176,7 +9173,37 @@ spec:
                   lora:
                     properties:
                       adapters:
-                        x-kubernetes-preserve-unknown-fields: true
+                        items:
+                          properties:
+                            artifactDigest:
+                              pattern: ^sha256:[a-f0-9]{64}$
+                              type: string
+                            confidential:
+                              properties:
+                                enabled:
+                                  type: boolean
+                                resourceId:
+                                  type: string
+                              required:
+                              - enabled
+                              type: object
+                            criticality:
+                              enum:
+                              - Critical
+                              - Standard
+                              - Sheddable
+                              type: string
+                            lora:
+                              x-kubernetes-preserve-unknown-fields: true
+                            name:
+                              type: string
+                            uri:
+                              type: string
+                          required:
+                          - uri
+                          type: object
+                          x-kubernetes-preserve-unknown-fields: true
+                        type: array
                       maxAdapters:
                         format: int32
                         minimum: 1
@@ -34952,9 +34979,6 @@ spec:
                 type: object
               model:
                 properties:
-                  artifactDigest:
-                    pattern: ^sha256:[a-f0-9]{64}$
-                    type: string
                   confidential:
                     properties:
                       enabled:
@@ -34967,7 +34991,31 @@ spec:
                   lora:
                     properties:
                       adapters:
-                        x-kubernetes-preserve-unknown-fields: true
+                        items:
+                          properties:
+                            artifactDigest:
+                              pattern: ^sha256:[a-f0-9]{64}$
+                              type: string
+                            confidential:
+                              properties:
+                                enabled:
+                                  type: boolean
+                                resourceId:
+                                  type: string
+                              required:
+                              - enabled
+                              type: object
+                            lora:
+                              x-kubernetes-preserve-unknown-fields: true
+                            name:
+                              type: string
+                            uri:
+                              type: string
+                          required:
+                          - uri
+                          type: object
+                          x-kubernetes-preserve-unknown-fields: true
+                        type: array
                       maxAdapters:
                         format: int32
                         minimum: 1
@@ -60827,9 +60875,6 @@ spec:
                 type: object
               model:
                 properties:
-                  artifactDigest:
-                    pattern: ^sha256:[a-f0-9]{64}$
-                    type: string
                   confidential:
                     properties:
                       enabled:
@@ -60848,7 +60893,37 @@ spec:
                   lora:
                     properties:
                       adapters:
-                        x-kubernetes-preserve-unknown-fields: true
+                        items:
+                          properties:
+                            artifactDigest:
+                              pattern: ^sha256:[a-f0-9]{64}$
+                              type: string
+                            confidential:
+                              properties:
+                                enabled:
+                                  type: boolean
+                                resourceId:
+                                  type: string
+                              required:
+                              - enabled
+                              type: object
+                            criticality:
+                              enum:
+                              - Critical
+                              - Standard
+                              - Sheddable
+                              type: string
+                            lora:
+                              x-kubernetes-preserve-unknown-fields: true
+                            name:
+                              type: string
+                            uri:
+                              type: string
+                          required:
+                          - uri
+                          type: object
+                          x-kubernetes-preserve-unknown-fields: true
+                        type: array
                       maxAdapters:
                         format: int32
                         minimum: 1
@@ -87588,9 +87663,6 @@ spec:
                 type: object
               model:
                 properties:
-                  artifactDigest:
-                    pattern: ^sha256:[a-f0-9]{64}$
-                    type: string
                   confidential:
                     properties:
                       enabled:
@@ -87603,7 +87675,31 @@ spec:
                   lora:
                     properties:
                       adapters:
-                        x-kubernetes-preserve-unknown-fields: true
+                        items:
+                          properties:
+                            artifactDigest:
+                              pattern: ^sha256:[a-f0-9]{64}$
+                              type: string
+                            confidential:
+                              properties:
+                                enabled:
+                                  type: boolean
+                                resourceId:
+                                  type: string
+                              required:
+                              - enabled
+                              type: object
+                            lora:
+                              x-kubernetes-preserve-unknown-fields: true
+                            name:
+                              type: string
+                            uri:
+                              type: string
+                          required:
+                          - uri
+                          type: object
+                          x-kubernetes-preserve-unknown-fields: true
+                        type: array
                       maxAdapters:
                         format: int32
                         minimum: 1

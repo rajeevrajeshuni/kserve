@@ -324,12 +324,6 @@ type ConfidentialSpec struct {
 
 // LLMModelSpec defines the model source and its characteristics.
 type LLMModelSpec struct {
-	// ArtifactDigest is the SHA-256 of kserve-lora-manifest.json, including its exact bytes.
-	// Required for runtime LoRA adapters. The manifest covers every configuration and weight file.
-	// +optional
-	// +kubebuilder:validation:Pattern=`^sha256:[a-f0-9]{64}$`
-	ArtifactDigest string `json:"artifactDigest,omitempty"`
-
 	// URI of the model, specifying its location, e.g., hf://meta-llama/Llama-4-Scout-17B-16E-Instruct
 	// The storage-initializer init container uses this URI to download the model.
 	URI apis.URL `json:"uri"`
@@ -351,6 +345,34 @@ type LLMModelSpec struct {
 	Confidential *ConfidentialSpec `json:"confidential,omitempty"`
 }
 
+// LoRAAdapterSpec defines a single LoRA adapter attached to a model.
+// Unknown adapter configuration fields are retained for compatibility.
+// +kubebuilder:pruning:PreserveUnknownFields
+type LoRAAdapterSpec struct {
+	// ArtifactDigest is the SHA-256 of kserve-lora-manifest.json, including its exact bytes.
+	// Required for runtime LoRA adapters. The manifest covers every configuration and weight file.
+	// +optional
+	// +kubebuilder:validation:Pattern=`^sha256:[a-f0-9]{64}$`
+	ArtifactDigest string `json:"artifactDigest,omitempty"`
+
+	// URI of the adapter, specifying its location, e.g., hf://org/adapter.
+	URI apis.URL `json:"uri"`
+
+	// Name is the adapter's name as it will be set in the "model" parameter for a request.
+	// +optional
+	Name *string `json:"name,omitempty"`
+
+	// LoRA config for adapters with nested adapter configuration.
+	// +optional
+	// +kubebuilder:pruning:PreserveUnknownFields
+	// +kubebuilder:validation:Schemaless
+	LoRA *LoRASpec `json:"lora,omitempty"`
+
+	// Confidential enables confidential adapter serving.
+	// +optional
+	Confidential *ConfidentialSpec `json:"confidential,omitempty"`
+}
+
 // LoRASpec defines the configuration for LoRA adapters.
 type LoRASpec struct {
 	// Runtime enables managed adapter updates without changing the workload pod template.
@@ -362,10 +384,7 @@ type LoRASpec struct {
 	// Each adapter is specified by name and URI (supports hf://, s3://, and pvc:// schemes).
 	// The controller automatically downloads adapters and configures the runtime to use them.
 	// +optional
-	// This type is recursive https://github.com/kubernetes-sigs/controller-tools/issues/585
-	// +kubebuilder:pruning:PreserveUnknownFields
-	// +kubebuilder:validation:Schemaless
-	Adapters []LLMModelSpec `json:"adapters,omitempty"`
+	Adapters []LoRAAdapterSpec `json:"adapters,omitempty"`
 
 	// MaxRank is the maximum LoRA rank supported by the runtime (maps to vLLM --max-lora-rank).
 	// Higher values allow adapters with higher rank but increase memory usage.

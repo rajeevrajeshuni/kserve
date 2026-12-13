@@ -123,7 +123,16 @@ async def test_replay_removal_and_stale_operations(tmp_path):
     await state.activate(request)
     await state.activate(request)
     assert state.active_hash == "first"
-    assert set(state.models.lora_requests) == {"adapter", "test/adapter"}
+    assert set(state.models.lora_requests) == {
+        "adapter",
+        "publishers/test/models/adapter",
+    }
+    assert (
+        state.models.lora_requests["adapter"].lora_int_id
+        == state.models.lora_requests["publishers/test/models/adapter"].lora_int_id
+    )
+    assert len(state.engine.loaded) == 1
+    assert state.snapshot()["modelIDs"] == ["adapter", "publishers/test/models/adapter"]
 
     removal = dict(request, sequence=2, desiredHash="removed", adapters=[])
     await state.prepare(removal)
