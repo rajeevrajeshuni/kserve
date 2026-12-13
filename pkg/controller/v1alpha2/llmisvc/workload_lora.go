@@ -91,7 +91,7 @@ type loraModuleJSON struct {
 // enumerateLoRAAdapters validates spec.model.lora.adapters and returns mount paths and schemes.
 // Returns adapters sorted by name for stable pod spec generation.
 func enumerateLoRAAdapters(spec v1alpha2.LLMInferenceServiceSpec) ([]resolvedLoRAAdapter, error) {
-	if spec.Model.LoRA == nil || len(spec.Model.LoRA.Adapters) == 0 {
+	if spec.Model.LoRA == nil || spec.Model.LoRA.Runtime != nil || len(spec.Model.LoRA.Adapters) == 0 {
 		return nil, nil
 	}
 
@@ -422,6 +422,10 @@ func (r *LLMISVCReconciler) attachLoRAAdapters(
 	adapters []resolvedLoRAAdapter,
 ) error {
 	const containerName = "main"
+
+	if runtimeLoRAEnabled(llmSvc) {
+		return attachRuntimeLoRA(llmSvc, podSpec)
+	}
 
 	if len(adapters) == 0 {
 		return nil

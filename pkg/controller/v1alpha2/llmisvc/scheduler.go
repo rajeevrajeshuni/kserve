@@ -665,7 +665,7 @@ func schedulerConfigText(llmSvc *v1alpha2.LLMInferenceService) string {
 	// exist. The preset path does this in injectLoRAAffinityScorer; on this
 	// legacy path it has to be interpolated into the text.
 	var loraPlugin, loraProfileEntry string
-	if llmSvc.Spec.Model.LoRA != nil && len(llmSvc.Spec.Model.LoRA.Adapters) > 0 {
+	if llmSvc.Spec.Model.LoRA != nil && (runtimeLoRAEnabled(llmSvc) || len(llmSvc.Spec.Model.LoRA.Adapters) > 0) {
 		loraPlugin = fmt.Sprintf("- type: %s\n", loraAffinityScorerPlugin)
 		loraProfileEntry = fmt.Sprintf("  - pluginRef: %s\n    weight: 4\n", loraAffinityScorerPlugin)
 	}

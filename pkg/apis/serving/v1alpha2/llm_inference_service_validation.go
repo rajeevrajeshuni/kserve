@@ -103,6 +103,10 @@ func (l *LLMInferenceServiceValidator) validate(ctx context.Context, prev *LLMIn
 		confidentialErrs,
 	)
 
+	if prev != nil {
+		allErrs = append(allErrs, ValidateRuntimeLoRAUpdate(prev.Spec.Model.LoRA, llmSvc.Spec.Model.LoRA, field.NewPath("spec", "model", "lora"))...)
+	}
+
 	if len(allErrs) == 0 {
 		logger.V(2).Info("LLMInferenceService v1alpha2 is valid", "llmisvc", llmSvc)
 		return warnings, nil
@@ -469,6 +473,8 @@ func ValidateLoRAAdapters(loraSpec *LoRASpec, baseModelName string, loraPath *fi
 	if loraSpec.MaxCpuAdapters != nil && *loraSpec.MaxCpuAdapters < 1 {
 		allErrs = append(allErrs, field.Invalid(loraPath.Child("maxCpuAdapters"), *loraSpec.MaxCpuAdapters, "maxCpuAdapters must be at least 1"))
 	}
+
+	allErrs = append(allErrs, validateRuntimeLoRA(loraSpec, loraPath)...)
 
 	if len(loraSpec.Adapters) == 0 {
 		return allErrs

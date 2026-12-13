@@ -56,6 +56,7 @@ func (src *LLMInferenceService) ConvertTo(dstRaw conversion.Hub) error {
 
 	// Status conversion
 	dst.Status = v1alpha2.LLMInferenceServiceStatus{
+		LoRA:    src.Status.LoRA.DeepCopy(),
 		URL:     src.Status.URL,
 		Status:  src.Status.Status,
 		Address: src.Status.Address, //nolint:staticcheck // SA1019: conversion keeps the deprecated field round-tripping
@@ -85,6 +86,7 @@ func (dst *LLMInferenceService) ConvertFrom(srcRaw conversion.Hub) error {
 	// Status conversion - Origin is lost on this path (v1alpha1 doesn't have it),
 	// but status is controller-produced and gets re-populated on next reconcile.
 	dst.Status = LLMInferenceServiceStatus{
+		LoRA:   src.Status.LoRA.DeepCopy(),
 		URL:    src.Status.URL,
 		Status: src.Status.Status,
 	}
@@ -333,8 +335,9 @@ func convertDirectKEDAScalingSpecFromV1Alpha2(src *v1alpha2.DirectKEDAScalingSpe
 
 func convertModelSpecToV1Alpha2(src *LLMModelSpec) v1alpha2.LLMModelSpec {
 	dst := v1alpha2.LLMModelSpec{
-		URI:  src.URI,
-		Name: src.Name,
+		ArtifactDigest: src.ArtifactDigest,
+		URI:            src.URI,
+		Name:           src.Name,
 		// Note: Criticality is preserved via annotations in ConvertTo/ConvertFrom
 	}
 
@@ -354,8 +357,9 @@ func convertModelSpecToV1Alpha2(src *LLMModelSpec) v1alpha2.LLMModelSpec {
 
 func convertModelSpecFromV1Alpha2(src *v1alpha2.LLMModelSpec) LLMModelSpec {
 	dst := LLMModelSpec{
-		URI:  src.URI,
-		Name: src.Name,
+		ArtifactDigest: src.ArtifactDigest,
+		URI:            src.URI,
+		Name:           src.Name,
 		// Note: Criticality is restored from annotations in ConvertTo/ConvertFrom
 	}
 
@@ -379,6 +383,7 @@ func convertLoRASpecToV1Alpha2(src *LoRASpec) *v1alpha2.LoRASpec {
 	}
 
 	dst := &v1alpha2.LoRASpec{
+		Runtime:        src.Runtime.DeepCopy(),
 		MaxRank:        src.MaxRank,
 		MaxAdapters:    src.MaxAdapters,
 		MaxCpuAdapters: src.MaxCpuAdapters,
@@ -396,6 +401,7 @@ func convertLoRASpecFromV1Alpha2(src *v1alpha2.LoRASpec) *LoRASpec {
 	}
 
 	dst := &LoRASpec{
+		Runtime:        src.Runtime.DeepCopy(),
 		MaxRank:        src.MaxRank,
 		MaxAdapters:    src.MaxAdapters,
 		MaxCpuAdapters: src.MaxCpuAdapters,

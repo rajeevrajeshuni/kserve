@@ -22,6 +22,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  runtime-lora:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Test runtime LoRA protocol and artifacts
+        run: |
+          pip install ./python/runtime_lora pytest pytest-asyncio httpx
+          pytest -q python/runtime_lora/tests
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 75

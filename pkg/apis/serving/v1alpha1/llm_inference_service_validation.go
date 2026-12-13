@@ -93,6 +93,10 @@ func (l *LLMInferenceServiceValidator) validate(ctx context.Context, prev *LLMIn
 		l.validateImmutable(prev, llmSvc),
 	)
 
+	if prev != nil {
+		allErrs = append(allErrs, v1alpha2.ValidateRuntimeLoRAUpdate(convertLoRASpecToV1Alpha2(prev.Spec.Model.LoRA), convertLoRASpecToV1Alpha2(llmSvc.Spec.Model.LoRA), field.NewPath("spec", "model", "lora"))...)
+	}
+
 	if len(allErrs) == 0 {
 		logger.V(2).Info("LLMInferenceService v1alpha1 is valid", "llmisvc", llmSvc)
 		return warnings, nil

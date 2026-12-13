@@ -302,6 +302,7 @@ func (in *LLMInferenceService) DetermineWorkloadReadiness() {
 		in.GetStatus().GetCondition(ScalingReady),
 		in.GetStatus().GetCondition(PrefillScalingReady),
 		in.GetStatus().GetCondition(PVCEvictorReady),
+		in.GetStatus().GetCondition(RuntimeLoRAReady),
 	}
 
 	for _, cond := range subConditions {

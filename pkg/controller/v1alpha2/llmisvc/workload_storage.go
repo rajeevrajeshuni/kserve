@@ -101,6 +101,9 @@ func (r *LLMISVCReconciler) attachModelArtifacts(ctx context.Context, serviceAcc
 		!*llmSvc.Spec.StorageInitializer.Enabled
 	if storageInitializerDisabled {
 		// Skip storage-initializer when explicitly disabled
+		if attachLoRA && runtimeLoRAEnabled(llmSvc) {
+			return attachRuntimeLoRA(llmSvc, podSpec)
+		}
 		return nil
 	}
 
