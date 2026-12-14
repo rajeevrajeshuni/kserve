@@ -60,7 +60,16 @@ func applyLoRAModelRouting(rules []gwapiv1.HTTPRouteRule, llmSvc *v1alpha2.LLMIn
 	if llmSvc.Spec.Model.LoRA == nil {
 		return nil
 	}
-	adapterNames := loraAdapterNames(llmSvc.Spec.Model.LoRA.Adapters)
+	adapters := llmSvc.Spec.Model.LoRA.Adapters
+	if runtimeLoRAEnabled(llmSvc) {
+		adapters = nil
+		if llmSvc.Status.LoRA != nil {
+			for _, active := range llmSvc.Status.LoRA.Active {
+				adapters = append(adapters, v1alpha2.LoRAAdapterSpec{Name: ptr.To(active.Name)})
+			}
+		}
+	}
+	adapterNames := loraAdapterNames(adapters)
 	if len(adapterNames) == 0 || !hasModelRoutingMatch(rules, cfg.ModelBasedRoutingHeaderName) {
 		return nil
 	}
@@ -81,7 +90,7 @@ func applyLoRAModelRouting(rules []gwapiv1.HTTPRouteRule, llmSvc *v1alpha2.LLMIn
 		// A loaded Config is never empty (NewIngressConfig defaults it); the
 		// zero value keeps directly constructed Configs byte-compatible with
 		// the pre-strategy behavior.
-		expandLoRAAdapterMatches(rules, llmSvc.Namespace, llmSvc.Spec.Model.LoRA.Adapters, cfg.ModelBasedRoutingHeaderName)
+		expandLoRAAdapterMatches(rules, llmSvc.Namespace, adapters, cfg.ModelBasedRoutingHeaderName)
 		return nil
 	default:
 		// Unreachable for values that passed admission (annotation) or config

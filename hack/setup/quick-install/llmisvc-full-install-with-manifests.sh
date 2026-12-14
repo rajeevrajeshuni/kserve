@@ -9175,6 +9175,9 @@ spec:
                       adapters:
                         items:
                           properties:
+                            artifactDigest:
+                              pattern: ^sha256:[a-f0-9]{64}$
+                              type: string
                             confidential:
                               properties:
                                 enabled:
@@ -9213,6 +9216,29 @@ spec:
                         format: int32
                         minimum: 1
                         type: integer
+                      runtime:
+                        properties:
+                          drainTimeoutSeconds:
+                            default: 300
+                            format: int32
+                            maximum: 3600
+                            minimum: 1
+                            type: integer
+                          image:
+                            minLength: 1
+                            type: string
+                          maxArtifactBytes:
+                            default: 1073741824
+                            format: int64
+                            minimum: 1
+                            type: integer
+                          storage:
+                            minLength: 1
+                            type: string
+                        required:
+                        - image
+                        - storage
+                        type: object
                     type: object
                   name:
                     type: string
@@ -34967,6 +34993,9 @@ spec:
                       adapters:
                         items:
                           properties:
+                            artifactDigest:
+                              pattern: ^sha256:[a-f0-9]{64}$
+                              type: string
                             confidential:
                               properties:
                                 enabled:
@@ -34999,6 +35028,29 @@ spec:
                         format: int32
                         minimum: 1
                         type: integer
+                      runtime:
+                        properties:
+                          drainTimeoutSeconds:
+                            default: 300
+                            format: int32
+                            maximum: 3600
+                            minimum: 1
+                            type: integer
+                          image:
+                            minLength: 1
+                            type: string
+                          maxArtifactBytes:
+                            default: 1073741824
+                            format: int64
+                            minimum: 1
+                            type: integer
+                          storage:
+                            minLength: 1
+                            type: string
+                        required:
+                        - image
+                        - storage
+                        type: object
                     type: object
                   name:
                     type: string
@@ -60843,6 +60895,9 @@ spec:
                       adapters:
                         items:
                           properties:
+                            artifactDigest:
+                              pattern: ^sha256:[a-f0-9]{64}$
+                              type: string
                             confidential:
                               properties:
                                 enabled:
@@ -60881,6 +60936,29 @@ spec:
                         format: int32
                         minimum: 1
                         type: integer
+                      runtime:
+                        properties:
+                          drainTimeoutSeconds:
+                            default: 300
+                            format: int32
+                            maximum: 3600
+                            minimum: 1
+                            type: integer
+                          image:
+                            minLength: 1
+                            type: string
+                          maxArtifactBytes:
+                            default: 1073741824
+                            format: int64
+                            minimum: 1
+                            type: integer
+                          storage:
+                            minLength: 1
+                            type: string
+                        required:
+                        - image
+                        - storage
+                        type: object
                     type: object
                   name:
                     type: string
@@ -87189,6 +87267,87 @@ spec:
                   - type
                   type: object
                 type: array
+              lora:
+                properties:
+                  active:
+                    items:
+                      properties:
+                        digest:
+                          type: string
+                        name:
+                          type: string
+                        uri:
+                          type: string
+                      required:
+                      - digest
+                      - name
+                      - uri
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  activeHash:
+                    type: string
+                  activeSequence:
+                    format: int64
+                    type: integer
+                  baseModel:
+                    type: string
+                  desiredHash:
+                    type: string
+                  observedReplicas:
+                    format: int32
+                    type: integer
+                  pending:
+                    items:
+                      properties:
+                        digest:
+                          type: string
+                        name:
+                          type: string
+                        uri:
+                          type: string
+                      required:
+                      - digest
+                      - name
+                      - uri
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  readyReplicas:
+                    format: int32
+                    type: integer
+                  runtime:
+                    properties:
+                      drainTimeoutSeconds:
+                        default: 300
+                        format: int32
+                        maximum: 3600
+                        minimum: 1
+                        type: integer
+                      image:
+                        minLength: 1
+                        type: string
+                      maxArtifactBytes:
+                        default: 1073741824
+                        format: int64
+                        minimum: 1
+                        type: integer
+                      storage:
+                        minLength: 1
+                        type: string
+                    required:
+                    - image
+                    - storage
+                    type: object
+                  sequence:
+                    format: int64
+                    type: integer
+                required:
+                - desiredHash
+                - observedReplicas
+                - readyReplicas
+                - sequence
+                type: object
               observedGeneration:
                 format: int64
                 type: integer
@@ -87518,6 +87677,9 @@ spec:
                       adapters:
                         items:
                           properties:
+                            artifactDigest:
+                              pattern: ^sha256:[a-f0-9]{64}$
+                              type: string
                             confidential:
                               properties:
                                 enabled:
@@ -87550,6 +87712,29 @@ spec:
                         format: int32
                         minimum: 1
                         type: integer
+                      runtime:
+                        properties:
+                          drainTimeoutSeconds:
+                            default: 300
+                            format: int32
+                            maximum: 3600
+                            minimum: 1
+                            type: integer
+                          image:
+                            minLength: 1
+                            type: string
+                          maxArtifactBytes:
+                            default: 1073741824
+                            format: int64
+                            minimum: 1
+                            type: integer
+                          storage:
+                            minLength: 1
+                            type: string
+                        required:
+                        - image
+                        - storage
+                        type: object
                     type: object
                   name:
                     type: string
@@ -113960,6 +114145,87 @@ spec:
                   - type
                   type: object
                 type: array
+              lora:
+                properties:
+                  active:
+                    items:
+                      properties:
+                        digest:
+                          type: string
+                        name:
+                          type: string
+                        uri:
+                          type: string
+                      required:
+                      - digest
+                      - name
+                      - uri
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  activeHash:
+                    type: string
+                  activeSequence:
+                    format: int64
+                    type: integer
+                  baseModel:
+                    type: string
+                  desiredHash:
+                    type: string
+                  observedReplicas:
+                    format: int32
+                    type: integer
+                  pending:
+                    items:
+                      properties:
+                        digest:
+                          type: string
+                        name:
+                          type: string
+                        uri:
+                          type: string
+                      required:
+                      - digest
+                      - name
+                      - uri
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                  readyReplicas:
+                    format: int32
+                    type: integer
+                  runtime:
+                    properties:
+                      drainTimeoutSeconds:
+                        default: 300
+                        format: int32
+                        maximum: 3600
+                        minimum: 1
+                        type: integer
+                      image:
+                        minLength: 1
+                        type: string
+                      maxArtifactBytes:
+                        default: 1073741824
+                        format: int64
+                        minimum: 1
+                        type: integer
+                      storage:
+                        minLength: 1
+                        type: string
+                    required:
+                    - image
+                    - storage
+                    type: object
+                  sequence:
+                    format: int64
+                    type: integer
+                required:
+                - desiredHash
+                - observedReplicas
+                - readyReplicas
+                - sequence
+                type: object
               observedGeneration:
                 format: int64
                 type: integer
@@ -114344,6 +114610,14 @@ rules:
   - update
   - watch
 - apiGroups:
+  - apps
+  resources:
+  - replicasets
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
   - authentication.k8s.io
   resources:
   - tokenreviews
@@ -114366,6 +114640,16 @@ rules:
   - list
   - patch
   - update
+  - watch
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - create
+  - delete
+  - get
+  - list
   - watch
 - apiGroups:
   - coordination.k8s.io
@@ -114534,6 +114818,7 @@ rules:
   - serving.kserve.io
   resources:
   - clusterservingruntimes
+  - clusterstoragecontainers
   - localmodelcaches
   - localmodelnamespacecaches
   - servingruntimes

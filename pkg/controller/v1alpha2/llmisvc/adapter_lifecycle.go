@@ -422,10 +422,17 @@ func adapterRegistrationTargets(llmSvc *v1alpha2.LLMInferenceService) []adapterR
 	return targets
 }
 
+// reconcileAdapterLifecycle refreshes registration evidence using the configured runtime ownership mode.
 func (r *LLMISVCReconciler) reconcileAdapterLifecycle(ctx context.Context, llmSvc *v1alpha2.LLMInferenceService) ctrl.Result {
 	if llmSvc.DeletionTimestamp != nil {
 		forgetAdapterLifecycleState(llmSvc)
 		return ctrl.Result{}
+	}
+
+	if runtimeLoRAEnabled(llmSvc) {
+		// Authenticated runtime snapshots update this same tracker during reconciliation.
+		adapterLifecycleTrackerFor(llmSvc).expireStaleObservations(time.Now(), adapterLifecycleObservationMaxAge)
+		return ctrl.Result{RequeueAfter: 5 * time.Second}
 	}
 
 	targets := adapterRegistrationTargets(llmSvc)

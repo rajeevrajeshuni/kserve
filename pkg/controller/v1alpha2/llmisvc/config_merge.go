@@ -915,7 +915,7 @@ func (r *LLMISVCReconciler) combineBaseRefsConfig(ctx context.Context, llmSvc *v
 	// .spec.model.lora.adapters is set and the user did not supply their own
 	// scheduler config (via .spec.router.scheduler.config or a config flag in
 	// the scheduler template args).
-	if injectDefaultSchedulerConfig && resolvedSpec.Model.LoRA != nil && len(resolvedSpec.Model.LoRA.Adapters) > 0 {
+	if injectDefaultSchedulerConfig && resolvedSpec.Model.LoRA != nil && (resolvedSpec.Model.LoRA.Runtime != nil || len(resolvedSpec.Model.LoRA.Adapters) > 0) {
 		if err := injectLoRAAffinityScorer(llmSvcCfg); err != nil {
 			return &CombinedConfig{Config: llmSvcCfg, AppliedConfigRefs: appliedRefs}, err
 		}

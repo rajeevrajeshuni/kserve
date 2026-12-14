@@ -29,6 +29,7 @@ import (
 	gwapiv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	igwapi "github.com/kserve/kserve/pkg/apis/gie/v1alpha2pool"
+	"github.com/kserve/kserve/pkg/apis/serving/v1alpha2"
 )
 
 // Criticality defines how important it is to serve the model compared to other models.
@@ -337,11 +338,16 @@ type ConfidentialSpec struct {
 	ResourceId *string `json:"resourceId,omitempty"`
 }
 
-// LoRASpec defines the configuration for LoRA adapters.
 // LoRAAdapterSpec defines a single LoRA adapter attached to a model.
 // Unknown adapter configuration fields are retained for compatibility.
 // +kubebuilder:pruning:PreserveUnknownFields
 type LoRAAdapterSpec struct {
+	// ArtifactDigest is the SHA-256 of kserve-lora-manifest.json, including its exact bytes.
+	// Required for runtime LoRA adapters. The manifest covers every configuration and weight file.
+	// +optional
+	// +kubebuilder:validation:Pattern=`^sha256:[a-f0-9]{64}$`
+	ArtifactDigest string `json:"artifactDigest,omitempty"`
+
 	// URI of the adapter, specifying its location, e.g., hf://org/adapter.
 	URI apis.URL `json:"uri"`
 
@@ -365,7 +371,13 @@ type LoRAAdapterSpec struct {
 	Confidential *ConfidentialSpec `json:"confidential,omitempty"`
 }
 
+// LoRASpec defines the configuration for LoRA adapters.
 type LoRASpec struct {
+	// Runtime enables managed adapter updates without changing the workload pod template.
+	// Omit to retain startup-only LoRA loading. Capacity and runtime settings still require a rollout.
+	// +optional
+	Runtime *v1alpha2.RuntimeLoRASpec `json:"runtime,omitempty"`
+
 	// Adapters specifies one or more LoRA adapters to load alongside the base model.
 	// Supported URI schemes: hf://, s3://, pvc://.
 	// Each adapter must have a unique name that differs from the base model name.
@@ -828,6 +840,10 @@ type LLMInferenceServiceConfigStatus struct {
 
 // LLMInferenceServiceStatus defines the observed state of LLMInferenceService.
 type LLMInferenceServiceStatus struct {
+	// LoRA records durable runtime adapter intent and the last fully applied revision.
+	// +optional
+	LoRA *v1alpha2.RuntimeLoRAStatus `json:"lora,omitempty"`
+
 	// URL is the primary address for accessing the service.
 	// It is set to an external (public) address when available, otherwise
 	// it is promoted from the first discovered address (which may be

@@ -211,6 +211,9 @@ spec:
                         adapters:
                           items:
                             properties:
+                              artifactDigest:
+                                pattern: ^sha256:[a-f0-9]{64}$
+                                type: string
                               confidential:
                                 properties:
                                   enabled:
@@ -249,6 +252,29 @@ spec:
                           format: int32
                           minimum: 1
                           type: integer
+                        runtime:
+                          properties:
+                            drainTimeoutSeconds:
+                              default: 300
+                              format: int32
+                              maximum: 3600
+                              minimum: 1
+                              type: integer
+                            image:
+                              minLength: 1
+                              type: string
+                            maxArtifactBytes:
+                              default: 1073741824
+                              format: int64
+                              minimum: 1
+                              type: integer
+                            storage:
+                              minLength: 1
+                              type: string
+                          required:
+                            - image
+                            - storage
+                          type: object
                       type: object
                     name:
                       type: string
@@ -25960,6 +25986,9 @@ spec:
                         adapters:
                           items:
                             properties:
+                              artifactDigest:
+                                pattern: ^sha256:[a-f0-9]{64}$
+                                type: string
                               confidential:
                                 properties:
                                   enabled:
@@ -25992,6 +26021,29 @@ spec:
                           format: int32
                           minimum: 1
                           type: integer
+                        runtime:
+                          properties:
+                            drainTimeoutSeconds:
+                              default: 300
+                              format: int32
+                              maximum: 3600
+                              minimum: 1
+                              type: integer
+                            image:
+                              minLength: 1
+                              type: string
+                            maxArtifactBytes:
+                              default: 1073741824
+                              format: int64
+                              minimum: 1
+                              type: integer
+                            storage:
+                              minLength: 1
+                              type: string
+                          required:
+                            - image
+                            - storage
+                          type: object
                       type: object
                     name:
                       type: string

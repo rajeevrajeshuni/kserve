@@ -21,6 +21,7 @@ import (
 	"crypto/rsa"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -46,6 +47,7 @@ import (
 	"github.com/go-logr/logr"
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
+	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	netv1 "k8s.io/api/networking/v1"
 	resourcev1 "k8s.io/api/resource/v1"
@@ -148,6 +150,9 @@ const DefaultFinalizationRequeueAfter = 5 * time.Second
 // LLMISVCReconciler reconciles an LLMInferenceService object.
 // It orchestrates the reconciliation of child resources based on the spec.
 type LLMISVCReconciler struct {
+	// RuntimeLoRATransport optionally supplies an HTTP transport for managed runtimes.
+	RuntimeLoRATransport http.RoundTripper
+
 	client.Client
 	// APIReader reads resources directly from the API server without using the cache.
 	APIReader client.Reader
@@ -187,6 +192,9 @@ func (r *LLMISVCReconciler) finalizationRequeueAfter() time.Duration {
 //+kubebuilder:rbac:groups=serving.kserve.io,resources=llminferenceserviceconfigs/finalizers,verbs=update
 //+kubebuilder:rbac:groups=serving.kserve.io,resources=servingruntimes;clusterservingruntimes,verbs=get;list;watch
 //+kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
+//+kubebuilder:rbac:groups=apps,resources=replicasets,verbs=get;list;watch
+//+kubebuilder:rbac:groups=batch,resources=jobs,verbs=get;list;watch;create;delete
+//+kubebuilder:rbac:groups=serving.kserve.io,resources=clusterstoragecontainers,verbs=get;list;watch
 //+kubebuilder:rbac:groups="",resources=persistentvolumeclaims,verbs=get;list;watch
 //+kubebuilder:rbac:groups=leaderworkerset.x-k8s.io,resources=leaderworkersets,verbs=get;list;watch;create;update;patch;delete
 //+kubebuilder:rbac:groups=disaggregatedset.x-k8s.io,resources=disaggregatedsets,verbs=get;list;watch;create;update;patch;delete
@@ -375,6 +383,21 @@ func (r *LLMISVCReconciler) reconcile(ctx context.Context, llmSvc *v1alpha2.LLMI
 		}
 	}
 
+	if llmSvc.Status.LoRA != nil && llmSvc.Status.LoRA.Runtime != nil && (!runtimeLoRAEnabled(llmSvc) || llmSvc.Status.LoRA.Runtime.Storage != llmSvc.Spec.Model.LoRA.Runtime.Storage) {
+		llmSvc.MarkRuntimeLoRANotReady("InvalidRuntimeConfiguration", "Runtime management and its artifact PVC are immutable for the service lifetime")
+		return errors.New("runtime LoRA storage or ownership changed")
+	}
+
+	if runtimeLoRAEnabled(llmSvc) {
+		if llmSvc.Status.LoRA != nil && llmSvc.Spec.Model.LoRA.MaxCpuAdapters != nil && int(*llmSvc.Spec.Model.LoRA.MaxCpuAdapters) < len(llmSvc.Status.LoRA.Active)+len(llmSvc.Spec.Model.LoRA.Adapters) {
+			llmSvc.MarkRuntimeLoRANotReady("InsufficientAdapterCapacity", "CPU adapter capacity must cover the active and pending revisions")
+			return errors.New("runtime LoRA CPU capacity cannot retain the active revision")
+		}
+		if _, err := r.reconcileRuntimeLoRASecret(ctx, llmSvc); err != nil {
+			return err
+		}
+	}
+
 	RecordAcceleratorAnnotation(llmSvc)
 
 	if err := r.reconcileWorkload(ctx, llmSvc, config); err != nil {
@@ -401,6 +424,11 @@ func (r *LLMISVCReconciler) reconcile(ctx context.Context, llmSvc *v1alpha2.LLMI
 		return fmt.Errorf("failed to observe workload status: %w", err)
 	}
 
+	if err := r.reconcileRuntimeLoRA(ctx, llmSvc, config); err != nil {
+		llmSvc.MarkRuntimeLoRANotReady("ReconciliationFailed", err.Error())
+		return errors.Join(pvcEvictorErr, err)
+	}
+
 	if pvcEvictorErr != nil {
 		return pvcEvictorErr
 	}
@@ -411,7 +439,12 @@ func (r *LLMISVCReconciler) reconcile(ctx context.Context, llmSvc *v1alpha2.LLMI
 // Returns (done, err): done=false signals that cleanup is still in progress and the
 // caller should requeue.
 func (r *LLMISVCReconciler) finalize(ctx context.Context, llmSvc *v1alpha2.LLMInferenceService) (bool, error) {
-	done, err := r.finalizeGroupMembership(ctx, llmSvc)
+	done, err := r.finalizeRuntimeLoRA(ctx, llmSvc)
+	if err != nil || !done {
+		return done, err
+	}
+
+	done, err = r.finalizeGroupMembership(ctx, llmSvc)
 	if err != nil {
 		return false, err
 	}
@@ -444,8 +477,16 @@ func (r *LLMISVCReconciler) updateStatus(ctx context.Context, desired *v1alpha2.
 
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
 		latest := &v1alpha2.LLMInferenceService{}
-		if err := r.Get(ctx, client.ObjectKeyFromObject(desired), latest); err != nil {
+		reader := client.Reader(r.Client)
+		if desired.Status.LoRA != nil {
+			reader = r.runtimeLoRAReader()
+		}
+		if err := reader.Get(ctx, client.ObjectKeyFromObject(desired), latest); err != nil {
 			return client.IgnoreNotFound(err)
+		}
+
+		if desired.Status.LoRA != nil && (latest.Generation != desired.Generation || !equality.Semantic.DeepEqual(latest.Status.LoRA, desired.Status.LoRA)) {
+			return runtimeLoRAConflict(desired)
 		}
 
 		wasReady := llmInferenceServiceReadiness(latest.Status)
@@ -535,6 +576,7 @@ func (r *LLMISVCReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(&v1alpha2.LLMInferenceServiceConfig{}, r.enqueueOnLLMInferenceServiceConfigChange(logger)).
 		Owns(&netv1.Ingress{}, builder.WithPredicates(childResourcesPredicate)).
 		Owns(&appsv1.Deployment{}, builder.WithPredicates(childResourcesPredicate)).
+		Owns(&batchv1.Job{}).
 		Watches(&appsv1.Deployment{}, r.enqueueOnPVCEvictorResourceChange(), builder.WithPredicates(pvcEvictorDeploymentPredicate())).
 		Watches(&corev1.ServiceAccount{}, r.enqueueOnPVCEvictorResourceChange(), builder.WithPredicates(pvcEvictorServiceAccountPredicate())).
 		Watches(&corev1.PersistentVolumeClaim{}, r.enqueueOnPVCEvictorPVCChange(), builder.WithPredicates(pvcEvictorPVCPredicate())).
@@ -1010,7 +1052,7 @@ func (r *LLMISVCReconciler) EnqueueOnLLMInferenceServicePods(ctx context.Context
 	return nil
 }
 
-// PodStatusPredicate filters pod updates to those where InitContainerStatuses or PodIPs changed.
+// PodStatusPredicate observes initialization and address changes plus managed LoRA replica lifecycle events.
 // Pod identity (part-of/name labels) is enforced by the cache (cmd/llmisvc) and EnqueueOnLLMInferenceServicePods.
 func PodStatusPredicate() predicate.Funcs {
 	return predicate.Funcs{
@@ -1028,10 +1070,19 @@ func PodStatusPredicate() predicate.Funcs {
 				oldPod.Status.PodIPs,
 				newPod.Status.PodIPs,
 			)
-			return initContainersChanged || podIPsChanged
+			runtimeChanged := (runtimeLoRAPod(oldPod) || runtimeLoRAPod(newPod)) && (!equality.Semantic.DeepEqual(oldPod.Status.ContainerStatuses, newPod.Status.ContainerStatuses) ||
+				!equality.Semantic.DeepEqual(oldPod.Status.Conditions, newPod.Status.Conditions) ||
+				!equality.Semantic.DeepEqual(oldPod.DeletionTimestamp, newPod.DeletionTimestamp))
+			return initContainersChanged || podIPsChanged || runtimeChanged
 		},
-		CreateFunc:  func(e event.CreateEvent) bool { return false },
-		DeleteFunc:  func(e event.DeleteEvent) bool { return false },
+		CreateFunc: func(e event.CreateEvent) bool {
+			pod, ok := e.Object.(*corev1.Pod)
+			return ok && pod != nil && runtimeLoRAPod(pod)
+		},
+		DeleteFunc: func(e event.DeleteEvent) bool {
+			pod, ok := e.Object.(*corev1.Pod)
+			return ok && pod != nil && runtimeLoRAPod(pod)
+		},
 		GenericFunc: func(e event.GenericEvent) bool { return false },
 	}
 }

@@ -56,6 +56,7 @@ func (src *LLMInferenceService) ConvertTo(dstRaw conversion.Hub) error {
 
 	// Status conversion
 	dst.Status = v1alpha2.LLMInferenceServiceStatus{
+		LoRA:    src.Status.LoRA.DeepCopy(),
 		URL:     src.Status.URL,
 		Status:  src.Status.Status,
 		Address: src.Status.Address, //nolint:staticcheck // SA1019: conversion keeps the deprecated field round-tripping
@@ -85,6 +86,7 @@ func (dst *LLMInferenceService) ConvertFrom(srcRaw conversion.Hub) error {
 	// Status conversion - Origin is lost on this path (v1alpha1 doesn't have it),
 	// but status is controller-produced and gets re-populated on next reconcile.
 	dst.Status = LLMInferenceServiceStatus{
+		LoRA:   src.Status.LoRA.DeepCopy(),
 		URL:    src.Status.URL,
 		Status: src.Status.Status,
 	}
@@ -373,10 +375,12 @@ func convertModelSpecFromV1Alpha2(src *v1alpha2.LLMModelSpec) LLMModelSpec {
 	return dst
 }
 
+// convertLoRAAdapterSpecToV1Alpha2 preserves adapter identity and runtime integrity metadata in the hub version.
 func convertLoRAAdapterSpecToV1Alpha2(src *LoRAAdapterSpec) v1alpha2.LoRAAdapterSpec {
 	dst := v1alpha2.LoRAAdapterSpec{
-		URI:  src.URI,
-		Name: src.Name,
+		ArtifactDigest: src.ArtifactDigest,
+		URI:            src.URI,
+		Name:           src.Name,
 		// Note: Criticality is preserved via annotations in ConvertTo/ConvertFrom.
 	}
 	if src.LoRA != nil {
@@ -391,10 +395,12 @@ func convertLoRAAdapterSpecToV1Alpha2(src *LoRAAdapterSpec) v1alpha2.LoRAAdapter
 	return dst
 }
 
+// convertLoRAAdapterSpecFromV1Alpha2 preserves adapter identity and runtime integrity metadata in the legacy version.
 func convertLoRAAdapterSpecFromV1Alpha2(src *v1alpha2.LoRAAdapterSpec) LoRAAdapterSpec {
 	dst := LoRAAdapterSpec{
-		URI:  src.URI,
-		Name: src.Name,
+		ArtifactDigest: src.ArtifactDigest,
+		URI:            src.URI,
+		Name:           src.Name,
 		// Note: Criticality is restored from annotations in ConvertTo/ConvertFrom.
 	}
 	if src.LoRA != nil {
@@ -415,6 +421,7 @@ func convertLoRASpecToV1Alpha2(src *LoRASpec) *v1alpha2.LoRASpec {
 	}
 
 	dst := &v1alpha2.LoRASpec{
+		Runtime:        src.Runtime.DeepCopy(),
 		MaxRank:        src.MaxRank,
 		MaxAdapters:    src.MaxAdapters,
 		MaxCpuAdapters: src.MaxCpuAdapters,
@@ -432,6 +439,7 @@ func convertLoRASpecFromV1Alpha2(src *v1alpha2.LoRASpec) *LoRASpec {
 	}
 
 	dst := &LoRASpec{
+		Runtime:        src.Runtime.DeepCopy(),
 		MaxRank:        src.MaxRank,
 		MaxAdapters:    src.MaxAdapters,
 		MaxCpuAdapters: src.MaxCpuAdapters,
